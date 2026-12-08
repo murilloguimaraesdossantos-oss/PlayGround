@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sunset Speedway</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#79c6d6;font-family:Impact,"Arial Black",sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}.hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 3px 0 #17304a,0 0 12px #17304a}.top{position:absolute;top:20px;left:28px}.label{font:700 13px Arial;color:#dff7ff;letter-spacing:2px}.time{font-size:52px;line-height:.95}.place{position:absolute;top:20px;right:28px;text-align:right}.place strong{font-size:72px;line-height:.8}.place span{font-size:16px}.lap{position:absolute;top:118px;right:28px;text-align:right;font-size:25px}.speedbox{position:absolute;right:28px;bottom:24px;text-align:right}.speed{font-size:48px}.km{font:700 13px Arial}.count{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:150px;animation:pulse .8s infinite alternate}@keyframes pulse{to{transform:translate(-50%,-50%) scale(.92)}}
+.controls{position:absolute;bottom:22px;left:22px;display:flex;gap:10px;pointer-events:auto}.pad{display:grid;grid-template-columns:62px 62px;grid-template-rows:62px 62px;gap:6px}.btn{border:2px solid rgba(255,255,255,.65);border-radius:18px;background:rgba(20,48,74,.48);color:white;font-size:30px;display:grid;place-items:center;box-shadow:inset 0 0 18px rgba(255,255,255,.08);user-select:none}.btn:active,.btn.on{background:rgba(255,196,62,.75);transform:scale(.96)}.steerleft{grid-column:1}.steerright{grid-column:2}.pedals{position:absolute;right:22px;bottom:22px;display:flex;gap:10px;pointer-events:auto}.pedals .btn{width:74px;height:74px;border-radius:50%;font:900 16px Arial}.brake{background:rgba(174,65,54,.55)!important}.gas{background:rgba(53,145,84,.62)!important}.mini{position:absolute;left:22px;bottom:155px;width:150px;height:150px;border:4px solid rgba(255,255,255,.8);border-radius:50%;background:rgba(33,82,98,.58);overflow:hidden}.mini canvas{width:100%;height:100%}.start,.finish{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(135deg,rgba(26,85,112,.38),rgba(255,174,69,.18));pointer-events:auto}.card{width:min(540px,calc(100% - 40px));text-align:center;color:white;text-shadow:0 4px 0 #17304a}.card h1{font-size:64px;margin:0;letter-spacing:-2px}.card p{font:700 16px Arial;margin:8px 0 24px}.card button{border:0;border-radius:999px;background:#ffd45b;color:#26334d;font:900 18px Arial;padding:16px 32px;box-shadow:0 7px 0 #d18b35;cursor:pointer}.hidden{display:none}.keys{font:700 12px Arial;margin-top:18px;color:#edfaff}
+@media(max-width:700px){.top{top:12px;left:14px}.time{font-size:38px}.place{top:12px;right:14px}.place strong{font-size:52px}.lap{top:82px;right:14px;font-size:19px}.speedbox{right:14px;bottom:112px}.speed{font-size:36px}.mini{display:none}.controls{bottom:14px;left:14px}.pad{grid-template-columns:54px 54px;grid-template-rows:54px 54px}.pedals{bottom:14px;right:14px}.pedals .btn{width:66px;height:66px}.count{font-size:110px}.card h1{font-size:46px}}
+</style></head><body>
+<canvas id="game"></canvas>
+<div class="hud">
+<div class="top"><div class="label">TIME</div><div class="time" id="time">1:00.00</div></div>
+<div class="place"><strong id="place">1</strong><span>/1</span></div><div class="lap" id="lap">LAP 1/3</div>
+<div class="speedbox"><div class="speed" id="speed">0</div><div class="km">KM/H</div></div>
+<div class="mini"><canvas id="map" width="300" height="300"></canvas></div>
+<div class="controls"><div class="pad"><div></div><div class="btn" data-key="ArrowUp">▲</div><div class="btn steerleft" data-key="ArrowLeft">◀</div><div class="btn steerright" data-key="ArrowRight">▶</div></div></div>
+<div class="pedals"><div class="btn brake" data-key="ArrowDown">BRAKE</div><div class="btn gas" data-key=" ">GO</div></div>
+<div class="count hidden" id="count">3</div>
+</div>
+<div class="start" id="start"><div class="card"><h1>SUNSET<br>SPEEDWAY</h1><p>3 laps · 60 seconds · chase the clock</p><button id="go">START RACE</button><div class="keys">ARROW KEYS / WASD · TOUCH CONTROLS</div></div></div>
+<div class="finish hidden" id="finish"><div class="card"><h1 id="result">FINISH!</h1><p id="resultText">Your run is complete</p><button id="again">RACE AGAIN</button></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false}),map=document.getElementById('map'),mctx=map.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventMode?.()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key.toLowerCase(), down=e=>{e.preventDefault();keys[k]=true;b.classList.add('on')}, up=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+// closed, low-poly pseudo-3D track built from an oval spline
+const track=[];for(let i=0;i<160;i++){let a=i/160*Math.PI*2;let r1=520+90*Math.sin(3*a);track.push({x:Math.cos(a)*r1,z:Math.sin(a)*(360+55*Math.cos(2*a))})}
+function pointAt(s){let i=((Math.floor(s)%track.length)+track.length)%track.length,j=(i+1)%track.length,t=s-Math.floor(s);let a=track[i],b=track[j];return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,a:Math.atan2(b.z-a.z,b.x-a.x)}}
+let car={x:0,z:300,angle:-Math.PI/2,score:0,speed:0},lap=1,progress=0,timeLeft=60,running=false,counting=false,last=performance.now(),startTime=0,finishX=false;
+function reset(){car={x:0,z:300,angle:-Math.PI/2,speed:0};lap=1;timeLeft=60;progress=0;finishX=false;document.getElementById('lap').textContent='LAP 1/3';document.getElementById('time').textContent='1:00.00'}
+function begin(){document.getElementById('start').classList.add('hidden');document.getElementById('finish').classList.add('hidden');reset();counting=true;let n=3,c=document.getElementById('count');c.classList.remove('hidden');c.textContent=n;let iv=setInterval(()=>{n--;if(n>0)c.textContent=n;else if(n===0)c.textContent='GO!';else{clearInterval(iv);c.classList.add('hidden');counting=false;running=true;startTime=performance.now()}},800)}
+document.getElementById('go').onclick=begin;document.getElementById('again').onclick=begin;
+function worldToScreen(wx,wz){let dx=wx-car.x,dz=wz-car.z;let cs=Math.cos(-car.angle),sn=Math.sin(-car.angle);let rx=dx*cs-dz*sn,rz=dx*sn+dz*cs;let horizon=H*.43,focal=Math.min(W,H)*.95;let scale=focal/(rz+900);return{x:W/2+rx*scale,y:horizon+(H*.09*scale)-0,z:rz,scale}}
+function poly(points,fill,stroke){ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+function drawTrack(){// sky
+gradientSky(); // distance backdrop
+ctx.fillStyle='#5fae83';ctx.fillRect(0,H*.43,W,H*.57);
+// mountains
+ctx.fillStyle='#7f9e91';ctx.beginPath();ctx.moveTo(0,H*.43);for(let x=0;x<=W;x+=80){ctx.lineTo(x,H*(.27+.04*Math.sin(x*.011)+.05*Math.sin(x*.027))) }ctx.lineTo(W,H*.44);ctx.fill();
+// track as sampled road segments sorted roughly by depth
+let seg=[];for(let i=0;i<track.length;i++){let a=track[i],b=track[(i+1)%track.length];let sa=worldToScreen(a.x,a.z),sb=worldToScreen(b.x,b.z);if(sa.z>-700&&sb.z>-700)seg.push({a,b,sa,sb,depth:(sa.z+sb.z)/2})}seg.sort((a,b)=>b.depth-a.depth);
+seg.forEach(s=>{let pa=s.sa,pb=s.sb;let road=155*s.sa.scale,roadB=155*s.sb.scale;poly([{x:pa.x-road,y:pa.y},{x:pa.x+road,y:pa.y},{x:pb.x+roadB,y:pb.y},{x:pb.x-roadB,y:pb.y}], '#9e9ea0','#73777a');poly([{x:pa.x-road,y:pa.y},{x:pa.x-road+11*s.sa.scale,y:pa.y},{x:pb.x-roadB+11*s.sb.scale,y:pb.y},{x:pb.x-roadB,y:pb.y}], '#ece4cc');poly([{x:pa.x+road-11*s.sa.scale,y:pa.y},{x:pa.x+road,y:pa.y},{x:pb.x+roadB,y:pb.y},{x:pb.x+roadB-11*s.sb.scale,y:pb.y}], '#ece4cc')});
+// roadside props, trees & chevrons
+for(let i=0;i<track.length;i+=8){let a=track[i],p=worldToScreen(a.x,a.z);if(p.z>-600&&p.z<1800&&p.scale>0){let side=i%16?1:-1;drawTree(p.x+side*170*p.scale,p.y,p.scale)} }
+// start banner
+let p=pointAt(0), ps=worldToScreen(p.x,p.z);if(ps.z>-500&&ps.z<1500)drawBanner(ps.x,ps.y,ps.scale)}
+function gradientSky(){let g=ctx.createLinearGradient(0,0,0,H*.48);g.addColorStop(0,'#63b6d0');g.addColorStop(.72,'#a5dae1');g.addColorStop(1,'#ffe09a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H*.48);ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(W*.78,H*.17,55,0,Math.PI*2);ctx.fill()}
+function drawTree(x,y,s){if(s<=0)return;ctx.fillStyle='#77512f';ctx.fillRect(x-3*s,y-20*s,6*s,20*s);ctx.fillStyle='#2f7f52';ctx.beginPath();ctx.arc(x,y-28*s,22*s,0,7);ctx.fill();ctx.fillStyle='#51a86c';ctx.beginPath();ctx.arc(x-8*s,y-34*s,13*s,0,7);ctx.fill()}
+function drawBanner(x,y,s){if(s<=0)return;ctx.fillStyle='#26384d';ctx.fillRect(x-90*s,y-75*s,180*s,12*s);ctx.fillStyle='#ef5b50';ctx.fillRect(x-90*s,y-63*s,180*s,26*s);ctx.fillStyle='#fff';ctx.font=`${16*s}px Impact`;ctx.textAlign='center';ctx.fillText('SUNSET GP',x,y-44*s)}
+function drawCar(){let x=W/2,y=H*.76;let lean=(keys.arrowleft||keys.a?-1:0)+(keys.arrowright||keys.d?1:0);ctx.save();ctx.translate(x,y);ctx.rotate(-lean*.04);let size=Math.min(W,H)/520+.7;ctx.scale(size,size);
+// shadow
+ctx.fillStyle='rgba(22,44,51,.32)';ctx.beginPath();ctx.ellipse(0,42,70,18,0,0,7);ctx.fill();
+// wheels
+ctx.fillStyle='#17202a';[-48,48].forEach(v=>{ctx.fillRect(v-10,10,20,58);ctx.fillRect(v-8,-42,16,42)});ctx.fillStyle='#bfc9ce';[-48,48].forEach(v=>{ctx.fillRect(v-7,20,14,28);ctx.fillRect(v-6,-33,12,24)});
+// body
+ctx.fillStyle='#d93b32';ctx.beginPath();ctx.moveTo(-54,-38);ctx.quadraticCurveTo(-62,18,-48,50);ctx.quadraticCurveTo(0,68,48,50);ctx.quadraticCurveTo(62,18,54,-38);ctx.quadraticCurveTo(0,-58,-54,-38);ctx.fill();ctx.fillStyle='#ffb83d';ctx.fillRect(-45,30,90,9);ctx.fillStyle='#1d3448';ctx.beginPath();ctx.moveTo(-35,-15);ctx.lineTo(-25,-43);ctx.lineTo(25,-43);ctx.lineTo(35,-15);ctx.closePath();ctx.fill();ctx.fillStyle='#69bcd3';ctx.beginPath();ctx.moveTo(-30,-18);ctx.lineTo(-21,-38);ctx.lineTo(21,-38);ctx.lineTo(30,-18);ctx.closePath();ctx.fill();ctx.fillStyle='#fff7c9';ctx.beginPath();ctx.arc(-35,-30,7,0,7);ctx.arc(35,-30,7,0,7);ctx.fill();ctx.restore()}
+function update(dt){if(!running)return;let accel=keys.arrowup||keys.w||keys[' ']?1:0,brake=keys.arrowdown||keys.s?1:0;let turn=(keys.arrowleft||keys.a?-1:0)+(keys.arrowright||keys.d?1:0);car.speed+=(accel*350-brake*600)*dt;car.speed*=Math.pow(.985,dt*60);car.speed=Math.max(-80,Math.min(car.speed,420));if(turn&&Math.abs(car.speed)>8)car.angle+=turn*dt*(1.7*(.45+Math.abs(car.speed)/420));
+car.x+=Math.cos(car.angle)*car.speed*dt;car.z+=Math.sin(car.angle)*car.speed*dt;
+// determine nearest track point and off-road slowdown
+let best=1e9,idx=0;for(let i=0;i<track.length;i+=2){let d=(track[i].x-car.x)**2+(track[i].z-car.z)**2;if(d<best){best=d;idx=i/2}}let neard=pointAt(progress);let center=(track[idx*2]?.x-car.x)**2+(track[idx*2]?.z-car.z)**2;let nearest=Math.sqrt(center);if(nearest>210)car.speed*=Math.pow(.93,dt*60);
+progress=(progress+car.speed*dt*.018)%track.length;if(progress<0)progress+=track.length;
+let p=pointAt(progress), target=pointAt(progress+2).a-car.angle; // visual camera only
+if(!finishX&&progress<3&&car.speed>0&&lap===1&&progress>track.length-20){};
+timeLeft-=dt;if(timeLeft<=0){timeLeft=0;running=false;showFinish(false)}}
+function showFinish(completed){document.getElementById('finish').classList.remove('hidden');document.getElementById('result').textContent=completed?'TRACK COMPLETE!':'TIME!';document.getElementById('resultText').textContent=`Best lap result: ${lap>1?lap-1:0} laps · ${(60-timeLeft).toFixed(2)} sec`}
+// lap/checkpoint robust: count crossings of progress wrapped upward
+let lastLapProgress=0,lapTime=0,bestLap=Infinity;
+function lapLogic(dt){lapTime+=dt}
+function loop(now){let dt=Math.min((now-last)/1000,.035);last=now;if(running)lapLogic(dt);update(dt);drawTrack();drawCar();drawMap();updateHud(dt);requestAnimationFrame(loop)}
+function updateHud(dt){document.getElementById('speed').textContent=Math.round(Math.abs(car.speed)*.54);let sec=Math.max(0,timeLeft);let m=Math.floor(sec/60),s=(sec-m*60).toFixed(2).padStart(5,'0');document.getElementById('time').textContent=m+':'+s;
+// lap crossing by distance along spline
+let old=lastLapProgress,last=progress;let wrapped=old>track.length*.75&&last<track.length*.25;if(wrapped){lap++;if(lap<=3){lapTime=0;document.getElementById('lap').textContent='LAP '+lap+'/3'}else{running=false;showFinish(true)}}lastLapProgress=last}
+function drawMap(){mctx.clearRect(0,0,300,300);mctx.fillStyle='rgba(27,69,82,.75)';mctx.fillRect(0,0,300,300);mctx.beginPath();for(let i=0;i<track.length;i+=4){let a=track[i];let x=150+a.x/6.5,y=150+a.z/5.5;if(i===0)mctx.moveTo(x,y);else mctx.lineTo(x,y)}mctx.closePath();mctx.strokeStyle='#eee6c8';mctx.lineWidth=18;mctx.stroke();mctx.strokeStyle='#f8fbec';mctx.lineWidth=3;mctx.stroke();let p=pointAt(progress),px=150+p.x/6.5,py=150+p.z/5.5;mctx.fillStyle='#ef3f37';mctx.beginPath();mctx.arc(px,py,8,0,7);mctx.fill();mctx.strokeStyle='white';mctx.lineWidth=2;mctx.stroke()}
+requestAnimationFrame(loop);
+})();
+</script></body></html>
